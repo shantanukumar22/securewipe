@@ -228,14 +228,25 @@ class SecureWipeApp {
 
         try {
             this.showLoading('Scanning drives for important files...');
+            this.initializeProgressLog();
+            
+            // Set up progress listener
+            ipcRenderer.on('scan-progress', (event, progress) => {
+                this.updateProgressLog(progress);
+            });
+            
             const results = await ipcRenderer.invoke('scan-drives', this.selectedDrives);
             this.scanResults = results;
             this.populateScanResults(results);
             this.showScreen('scan-results');
             this.hideLoading();
+            
+            // Remove progress listener
+            ipcRenderer.removeAllListeners('scan-progress');
         } catch (error) {
             this.hideLoading();
             this.showError('Failed to scan drives: ' + error.message);
+            ipcRenderer.removeAllListeners('scan-progress');
         }
     }
 
@@ -290,6 +301,13 @@ class SecureWipeApp {
 
         try {
             this.showLoading('Starting dry run...');
+            this.initializeProgressLog();
+            
+            // Set up progress listener
+            ipcRenderer.on('scan-progress', (event, progress) => {
+                this.updateProgressLog(progress);
+            });
+            
             const options = {
                 driveLetters: this.selectedDrives,
                 wipeMethod: 'file_overwrite',
@@ -308,9 +326,11 @@ class SecureWipeApp {
             }
             
             this.hideLoading();
+            ipcRenderer.removeAllListeners('scan-progress');
         } catch (error) {
             this.hideLoading();
             this.showError('Dry run failed: ' + error.message);
+            ipcRenderer.removeAllListeners('scan-progress');
         }
     }
 
@@ -595,6 +615,46 @@ class SecureWipeApp {
                 notification.parentNode.removeChild(notification);
             }
         }, 5000);
+    }
+
+    initializeProgressLog() {
+        const progressLog = document.getElementById('progress-log');
+        const progressFill = document.getElementById('progress-fill');
+        const progressText = document.getElementById('progress-text');
+        
+        if (progressLog) {
+            progressLog.innerHTML = '<div class="log-entry">Ready to start scanning...</div>';
+        }
+        
+        if (progressFill) {
+            progressFill.style.width = '0%';
+        }
+        
+        if (progressText) {
+            progressText.textContent = '0%';
+        }
+    }
+
+    updateProgressLog(progress) {
+        const progressLog = document.getElementById('progress-log');
+        const progressFill = document.getElementById('progress-fill');
+        const progressText = document.getElementById('progress-text');
+        
+        if (progressLog) {
+            const logEntry = document.createElement('div');
+            logEntry.className = `log-entry ${progress.type}`;
+            logEntry.textContent = progress.message;
+            progressLog.appendChild(logEntry);
+            
+            // Auto-scroll to bottom
+            progressLog.scrollTop = progressLog.scrollHeight;
+        }
+        
+        if (progressFill && progressText) {
+            const progressPercent = Math.round(progress.progress || 0);
+            progressFill.style.width = `${progressPercent}%`;
+            progressText.textContent = `${progressPercent}%`;
+        }
     }
 
     formatBytes(bytes) {

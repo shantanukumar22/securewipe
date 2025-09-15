@@ -68,7 +68,9 @@ ipcMain.handle('enumerate-drives', async () => {
 // File scanning
 ipcMain.handle('scan-drives', async (event, driveLetters) => {
   try {
-    return await workers.scanDrives(driveLetters);
+    return await workers.scanDrives(driveLetters, (progress) => {
+      event.sender.send('scan-progress', progress);
+    });
   } catch (error) {
     console.error('Drive scanning error:', error);
     throw error;
@@ -78,7 +80,9 @@ ipcMain.handle('scan-drives', async (event, driveLetters) => {
 // Dry run
 ipcMain.handle('start-dry-run', async (event, options) => {
   try {
-    return await workers.startDryRun(options);
+    return await workers.startDryRun(options, (progress) => {
+      event.sender.send('scan-progress', progress);
+    });
   } catch (error) {
     console.error('Dry run error:', error);
     throw error;

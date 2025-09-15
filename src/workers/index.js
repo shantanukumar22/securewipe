@@ -26,14 +26,14 @@ class WorkerManager {
     return await this.worker.enumerateDrives();
   }
 
-  async scanDrives(driveLetters) {
+  async scanDrives(driveLetters, progressCallback) {
     console.log('Scanning drives:', driveLetters);
-    return await this.worker.scanDrives(driveLetters);
+    return await this.worker.scanDrives(driveLetters, progressCallback);
   }
 
-  async startDryRun(options) {
+  async startDryRun(options, progressCallback) {
     console.log('Starting dry run with options:', options);
-    return await this.worker.startDryRun(options);
+    return await this.worker.startDryRun(options, progressCallback);
   }
 
   async startWipe(options) {

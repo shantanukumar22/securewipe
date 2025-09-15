@@ -731,3 +731,106 @@ body {
     0% { transform: rotate(0deg); }
     100% { transform: rotate(360deg); }
 }
+
+/* Progress Log Styles */
+.progress-log-section {
+    background: rgba(255, 255, 255, 0.9);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin: 1.5rem 0;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+.progress-log-section h3 {
+    color: #2d3748;
+    margin-bottom: 1rem;
+    font-size: 1.2rem;
+}
+
+.progress-log {
+    background: #1a202c;
+    border-radius: 8px;
+    padding: 1rem;
+    max-height: 200px;
+    overflow-y: auto;
+    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+    font-size: 0.9rem;
+    line-height: 1.4;
+    margin-bottom: 1rem;
+}
+
+.log-entry {
+    color: #e2e8f0;
+    margin-bottom: 0.5rem;
+    padding: 0.25rem 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.log-entry:last-child {
+    border-bottom: none;
+}
+
+.log-entry.drive-start {
+    color: #4299e1;
+}
+
+.log-entry.drive-complete {
+    color: #48bb78;
+}
+
+.log-entry.drive-error {
+    color: #f56565;
+}
+
+.log-entry.scan-progress {
+    color: #ed8936;
+}
+
+.log-entry.scan-complete {
+    color: #48bb78;
+}
+
+.log-entry.scan-error {
+    color: #f56565;
+}
+
+.log-entry.scan-warning {
+    color: #ed8936;
+}
+
+.log-entry.dryrun-start {
+    color: #9f7aea;
+}
+
+.log-entry.dryrun-complete {
+    color: #48bb78;
+}
+
+.progress-bar-container {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.progress-bar {
+    flex: 1;
+    height: 8px;
+    background: #e2e8f0;
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #4299e1, #48bb78);
+    border-radius: 4px;
+    transition: width 0.3s ease;
+    width: 0%;
+}
+
+.progress-text {
+    font-weight: 600;
+    color: #2d3748;
+    min-width: 40px;
+    text-align: right;
+}

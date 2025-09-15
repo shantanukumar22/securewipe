@@ -105,7 +105,7 @@ class WindowsWorker {
     ];
   }
 
-  async scanDrives(driveLetters) {
+  async scanDrives(driveLetters, progressCallback) {
     const results = {
       critical: [],
       important: [],
@@ -119,9 +119,21 @@ class WindowsWorker {
       media: ['.jpg', '.jpeg', '.png', '.heic', '.mp4', '.avi', '.mov', '.wmv']
     };
 
+    const totalDrives = driveLetters.length;
+    let completedDrives = 0;
+
     for (const drive of driveLetters) {
       try {
-        const scanResult = await this.scanDrive(drive, fileTypes);
+        if (progressCallback) {
+          progressCallback({
+            type: 'drive_start',
+            drive: drive,
+            message: `🔍 Starting scan of drive ${drive}:\\`,
+            progress: (completedDrives / totalDrives) * 100
+          });
+        }
+
+        const scanResult = await this.scanDrive(drive, fileTypes, progressCallback);
         
         // Categorize files
         scanResult.forEach(file => {
@@ -152,21 +164,49 @@ class WindowsWorker {
             drive: drive
           });
         });
+
+        completedDrives++;
+        if (progressCallback) {
+          progressCallback({
+            type: 'drive_complete',
+            drive: drive,
+            message: `✅ Completed scan of drive ${drive}:\\ - Found ${scanResult.length} files`,
+            progress: (completedDrives / totalDrives) * 100
+          });
+        }
       } catch (error) {
         console.error(`Error scanning drive ${drive}:`, error);
+        if (progressCallback) {
+          progressCallback({
+            type: 'drive_error',
+            drive: drive,
+            message: `❌ Error scanning drive ${drive}:\\ - ${error.message}`,
+            progress: (completedDrives / totalDrives) * 100
+          });
+        }
+        completedDrives++;
       }
     }
 
     return results;
   }
 
-  async scanDrive(driveLetter, fileTypes) {
+  async scanDrive(driveLetter, fileTypes, progressCallback) {
     return new Promise((resolve, reject) => {
       const allExtensions = [
         ...fileTypes.critical,
         ...fileTypes.important,
         ...fileTypes.media
       ];
+
+      if (progressCallback) {
+        progressCallback({
+          type: 'scan_progress',
+          drive: driveLetter,
+          message: `🔍 Scanning drive ${driveLetter}:\\ for file types: ${allExtensions.join(', ')}`,
+          progress: 0
+        });
+      }
 
       const psCommand = `
         Get-ChildItem -Path "${driveLetter}:\\" -Recurse -Force -ErrorAction SilentlyContinue |
@@ -178,32 +218,81 @@ class WindowsWorker {
       const proc = spawn('powershell.exe', ['-NoProfile', '-Command', psCommand]);
       let output = '';
       let error = '';
+      let fileCount = 0;
 
       proc.stdout.on('data', (data) => {
         output += data.toString();
+        
+        // Count files as they come in (rough estimate)
+        const lines = data.toString().split('\n');
+        fileCount += lines.filter(line => line.includes('"FullName"')).length;
+        
+        if (progressCallback && fileCount % 10 === 0) {
+          progressCallback({
+            type: 'scan_progress',
+            drive: driveLetter,
+            message: `📁 Found ${fileCount} files so far...`,
+            progress: 50 // Rough progress indicator
+          });
+        }
       });
 
       proc.stderr.on('data', (data) => {
         error += data.toString();
+        if (progressCallback) {
+          progressCallback({
+            type: 'scan_warning',
+            drive: driveLetter,
+            message: `⚠️ PowerShell warning: ${data.toString().trim()}`,
+            progress: 0
+          });
+        }
       });
 
       proc.on('close', (code) => {
         if (code !== 0) {
+          if (progressCallback) {
+            progressCallback({
+              type: 'scan_error',
+              drive: driveLetter,
+              message: `❌ PowerShell scan failed: ${error}`,
+              progress: 0
+            });
+          }
           reject(new Error(`PowerShell scan error: ${error}`));
           return;
         }
 
         try {
           const files = JSON.parse(output);
-          resolve(Array.isArray(files) ? files : []);
+          const fileArray = Array.isArray(files) ? files : [];
+          
+          if (progressCallback) {
+            progressCallback({
+              type: 'scan_complete',
+              drive: driveLetter,
+              message: `✅ Scan complete! Found ${fileArray.length} matching files`,
+              progress: 100
+            });
+          }
+          
+          resolve(fileArray);
         } catch (parseError) {
+          if (progressCallback) {
+            progressCallback({
+              type: 'scan_error',
+              drive: driveLetter,
+              message: `❌ Failed to parse scan results: ${parseError.message}`,
+              progress: 0
+            });
+          }
           reject(new Error(`Failed to parse scan results: ${parseError.message}`));
         }
       });
     });
   }
 
-  async startDryRun(options) {
+  async startDryRun(options, progressCallback) {
     const { driveLetters, wipeMethod } = options;
     const logFile = path.join(require('os').tmpdir(), `dryrun-${Date.now()}.log`);
     
@@ -212,8 +301,16 @@ class WindowsWorker {
     logContent += `Drives: ${driveLetters.join(', ')}\n`;
     logContent += `Wipe Method: ${wipeMethod}\n\n`;
 
+    if (progressCallback) {
+      progressCallback({
+        type: 'dryrun_start',
+        message: `🚀 Starting dry run scan of drives: ${driveLetters.join(', ')}`,
+        progress: 0
+      });
+    }
+
     // Scan drives first
-    const scanResults = await this.scanDrives(driveLetters);
+    const scanResults = await this.scanDrives(driveLetters, progressCallback);
     
     logContent += `Files that would be deleted:\n`;
     logContent += `Critical: ${scanResults.critical.length} files\n`;
@@ -233,6 +330,14 @@ class WindowsWorker {
     });
 
     await fs.writeFile(logFile, logContent);
+
+    if (progressCallback) {
+      progressCallback({
+        type: 'dryrun_complete',
+        message: `✅ Dry run complete! Generated log file: ${logFile}`,
+        progress: 100
+      });
+    }
 
     return {
       success: true,

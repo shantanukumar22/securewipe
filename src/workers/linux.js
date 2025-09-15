@@ -167,7 +167,7 @@ class LinuxWorker {
     return 0;
   }
 
-  async scanDrives(mountpoints) {
+  async scanDrives(mountpoints, progressCallback) {
     const results = {
       critical: [],
       important: [],
@@ -181,9 +181,21 @@ class LinuxWorker {
       media: ['.jpg', '.jpeg', '.png', '.heic', '.mp4', '.avi', '.mov', '.wmv']
     };
 
+    const totalDrives = mountpoints.length;
+    let completedDrives = 0;
+
     for (const mountpoint of mountpoints) {
       try {
-        const scanResult = await this.scanDirectory(mountpoint, fileTypes);
+        if (progressCallback) {
+          progressCallback({
+            type: 'drive_start',
+            drive: mountpoint,
+            message: `🔍 Starting scan of directory ${mountpoint}`,
+            progress: (completedDrives / totalDrives) * 100
+          });
+        }
+
+        const scanResult = await this.scanDirectory(mountpoint, fileTypes, progressCallback);
         
         // Categorize files
         scanResult.forEach(file => {
@@ -214,21 +226,49 @@ class LinuxWorker {
             mountpoint: mountpoint
           });
         });
+
+        completedDrives++;
+        if (progressCallback) {
+          progressCallback({
+            type: 'drive_complete',
+            drive: mountpoint,
+            message: `✅ Completed scan of ${mountpoint} - Found ${scanResult.length} files`,
+            progress: (completedDrives / totalDrives) * 100
+          });
+        }
       } catch (error) {
         console.error(`Error scanning ${mountpoint}:`, error);
+        if (progressCallback) {
+          progressCallback({
+            type: 'drive_error',
+            drive: mountpoint,
+            message: `❌ Error scanning ${mountpoint} - ${error.message}`,
+            progress: (completedDrives / totalDrives) * 100
+          });
+        }
+        completedDrives++;
       }
     }
 
     return results;
   }
 
-  async scanDirectory(directory, fileTypes) {
+  async scanDirectory(directory, fileTypes, progressCallback) {
     return new Promise((resolve, reject) => {
       const allExtensions = [
         ...fileTypes.critical,
         ...fileTypes.important,
         ...fileTypes.media
       ];
+
+      if (progressCallback) {
+        progressCallback({
+          type: 'scan_progress',
+          drive: directory,
+          message: `🔍 Scanning directory ${directory} for file types: ${allExtensions.join(', ')}`,
+          progress: 0
+        });
+      }
 
       const findCommand = `find "${directory}" -type f \\( ${allExtensions.map(ext => 
         `-iname "*${ext}"`
@@ -237,17 +277,47 @@ class LinuxWorker {
       const proc = spawn('bash', ['-c', findCommand]);
       let output = '';
       let error = '';
+      let fileCount = 0;
 
       proc.stdout.on('data', (data) => {
         output += data.toString();
+        
+        // Count files as they come in
+        const lines = data.toString().split('\n');
+        fileCount += lines.filter(line => line.trim() && line.includes(' ')).length;
+        
+        if (progressCallback && fileCount % 10 === 0) {
+          progressCallback({
+            type: 'scan_progress',
+            drive: directory,
+            message: `📁 Found ${fileCount} files so far...`,
+            progress: 50 // Rough progress indicator
+          });
+        }
       });
 
       proc.stderr.on('data', (data) => {
         error += data.toString();
+        if (progressCallback) {
+          progressCallback({
+            type: 'scan_warning',
+            drive: directory,
+            message: `⚠️ Find command warning: ${data.toString().trim()}`,
+            progress: 0
+          });
+        }
       });
 
       proc.on('close', (code) => {
         if (code !== 0 && code !== 1) { // Exit code 1 means no files found
+          if (progressCallback) {
+            progressCallback({
+              type: 'scan_error',
+              drive: directory,
+              message: `❌ Find command failed: ${error}`,
+              progress: 0
+            });
+          }
           reject(new Error(`find command error: ${error}`));
           return;
         }
@@ -272,12 +342,21 @@ class LinuxWorker {
           }
         });
 
+        if (progressCallback) {
+          progressCallback({
+            type: 'scan_complete',
+            drive: directory,
+            message: `✅ Scan complete! Found ${files.length} matching files`,
+            progress: 100
+          });
+        }
+
         resolve(files);
       });
     });
   }
 
-  async startDryRun(options) {
+  async startDryRun(options, progressCallback) {
     const { mountpoints, wipeMethod } = options;
     const logFile = path.join(require('os').tmpdir(), `dryrun-${Date.now()}.log`);
     
@@ -286,8 +365,16 @@ class LinuxWorker {
     logContent += `Mountpoints: ${mountpoints.join(', ')}\n`;
     logContent += `Wipe Method: ${wipeMethod}\n\n`;
 
+    if (progressCallback) {
+      progressCallback({
+        type: 'dryrun_start',
+        message: `🚀 Starting dry run scan of directories: ${mountpoints.join(', ')}`,
+        progress: 0
+      });
+    }
+
     // Scan directories first
-    const scanResults = await this.scanDrives(mountpoints);
+    const scanResults = await this.scanDrives(mountpoints, progressCallback);
     
     logContent += `Files that would be deleted:\n`;
     logContent += `Critical: ${scanResults.critical.length} files\n`;
@@ -307,6 +394,14 @@ class LinuxWorker {
     });
 
     await fs.writeFile(logFile, logContent);
+
+    if (progressCallback) {
+      progressCallback({
+        type: 'dryrun_complete',
+        message: `✅ Dry run complete! Generated log file: ${logFile}`,
+        progress: 100
+      });
+    }
 
     return {
       success: true,
