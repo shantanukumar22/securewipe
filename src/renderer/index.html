@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SecureWipe - Secure Data Erasure</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div id="app">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-content">
+                <h1>🔒 SecureWipe</h1>
+                <p>Secure Data Erasure with Tamper-Proof Certification</p>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Welcome Screen -->
+            <div id="welcome-screen" class="screen active">
+                <div class="welcome-content">
+                    <div class="warning-box">
+                        <h2>⚠️ Important Warning</h2>
+                        <p>SecureWipe will <strong>permanently delete</strong> your data. This action is <strong>irreversible</strong>.</p>
+                        <ul>
+                            <li>Always backup important data before proceeding</li>
+                            <li>Use Demo Mode first to see what will be deleted</li>
+                            <li>Double-check your selections before confirming</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="mode-selection">
+                        <h3>Select Mode</h3>
+                        <div class="mode-buttons">
+                            <button id="demo-mode-btn" class="mode-btn demo">
+                                <h4>🔍 Demo Mode</h4>
+                                <p>Scan and preview what would be deleted (Safe)</p>
+                            </button>
+                            <button id="full-mode-btn" class="mode-btn full">
+                                <h4>🗑️ Full Mode</h4>
+                                <p>Actually delete data (Destructive)</p>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Auth Screen -->
+            <div id="auth-screen" class="screen">
+                <div class="auth-content">
+                    <h2>🔐 Authentication Required</h2>
+                    <p>Enter your activation code to continue</p>
+                    
+                    <div class="auth-form">
+                        <input type="text" id="activation-code" placeholder="Enter activation code" maxlength="20">
+                        <button id="unlock-btn" class="btn primary">Unlock</button>
+                    </div>
+                    
+                    <div class="auth-actions">
+                        <button id="get-code-btn" class="btn secondary">Get Activation Code</button>
+                        <button id="dev-mode-btn" class="btn secondary">Dev Mode (Skip Auth)</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Drive Selection Screen -->
+            <div id="drive-selection-screen" class="screen">
+                <div class="drive-content">
+                    <h2>💾 Select Drives to Scan</h2>
+                    <p>Choose which drives you want to scan for important files</p>
+                    
+                    <div class="drive-actions">
+                        <button id="scan-drives-btn" class="btn primary">Scan Selected Drives</button>
+                        <button id="select-all-btn" class="btn secondary">Select All</button>
+                        <button id="select-none-btn" class="btn secondary">Select None</button>
+                    </div>
+                    
+                    <div id="drives-list" class="drives-list">
+                        <!-- Drives will be populated here -->
+                    </div>
+                    
+                    <div class="mode-actions">
+                        <button id="demo-scan-btn" class="btn demo">🔍 Demo Scan</button>
+                        <button id="proceed-wipe-btn" class="btn full" style="display: none;">🗑️ Proceed to Wipe</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Scan Results Screen -->
+            <div id="scan-results-screen" class="screen">
+                <div class="scan-content">
+                    <h2>📊 Scan Results</h2>
+                    <p>Review the files that will be deleted</p>
+                    
+                    <div class="scan-summary">
+                        <div class="summary-item critical">
+                            <span class="count" id="critical-count">0</span>
+                            <span class="label">Critical Files</span>
+                        </div>
+                        <div class="summary-item important">
+                            <span class="count" id="important-count">0</span>
+                            <span class="label">Important Files</span>
+                        </div>
+                        <div class="summary-item media">
+                            <span class="count" id="media-count">0</span>
+                            <span class="label">Media Files</span>
+                        </div>
+                        <div class="summary-item other">
+                            <span class="count" id="other-count">0</span>
+                            <span class="label">Other Files</span>
+                        </div>
+                    </div>
+                    
+                    <div class="file-categories">
+                        <div class="category-section">
+                            <h3>🔴 Critical Files</h3>
+                            <div id="critical-files" class="file-list"></div>
+                        </div>
+                        
+                        <div class="category-section">
+                            <h3>🟡 Important Files</h3>
+                            <div id="important-files" class="file-list"></div>
+                        </div>
+                        
+                        <div class="category-section">
+                            <h3>🟢 Media Files</h3>
+                            <div id="media-files" class="file-list"></div>
+                        </div>
+                        
+                        <div class="category-section">
+                            <h3>⚪ Other Files</h3>
+                            <div id="other-files" class="file-list"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="scan-actions">
+                        <button id="back-to-drives-btn" class="btn secondary">← Back to Drives</button>
+                        <button id="proceed-to-confirm-btn" class="btn primary">Continue to Confirmation</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Confirmation Screen -->
+            <div id="confirmation-screen" class="screen">
+                <div class="confirmation-content">
+                    <h2>⚠️ Final Confirmation</h2>
+                    <p>This is your last chance to cancel. Data deletion is permanent!</p>
+                    
+                    <div class="confirmation-warning">
+                        <h3>You are about to delete:</h3>
+                        <ul id="confirmation-list"></ul>
+                    </div>
+                    
+                    <div class="confirmation-input">
+                        <label for="confirm-input">Type "PERMANENT_ERASE" to confirm:</label>
+                        <input type="text" id="confirm-input" placeholder="PERMANENT_ERASE">
+                    </div>
+                    
+                    <div class="confirmation-actions">
+                        <button id="back-to-results-btn" class="btn secondary">← Back to Results</button>
+                        <button id="start-wipe-btn" class="btn danger" disabled>🗑️ Start Wipe</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Progress Screen -->
+            <div id="progress-screen" class="screen">
+                <div class="progress-content">
+                    <h2>🔄 Wiping in Progress</h2>
+                    <p>Please do not close the application during this process</p>
+                    
+                    <div class="progress-bar">
+                        <div id="progress-fill" class="progress-fill"></div>
+                    </div>
+                    
+                    <div id="progress-text" class="progress-text">Initializing...</div>
+                    
+                    <div id="progress-log" class="progress-log">
+                        <!-- Progress output will appear here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Certificate Screen -->
+            <div id="certificate-screen" class="screen">
+                <div class="certificate-content">
+                    <h2>📜 Certificate Generated</h2>
+                    <p>Your secure wipe operation has been completed and certified</p>
+                    
+                    <div class="certificate-info">
+                        <div class="cert-item">
+                            <span class="label">Certificate ID:</span>
+                            <span id="cert-id" class="value">-</span>
+                        </div>
+                        <div class="cert-item">
+                            <span class="label">Status:</span>
+                            <span id="cert-status" class="value">-</span>
+                        </div>
+                        <div class="cert-item">
+                            <span class="label">Files Deleted:</span>
+                            <span id="cert-files" class="value">-</span>
+                        </div>
+                    </div>
+                    
+                    <div class="certificate-actions">
+                        <button id="view-json-btn" class="btn secondary">View JSON</button>
+                        <button id="view-pdf-btn" class="btn secondary">View PDF</button>
+                        <button id="verify-online-btn" class="btn primary">Verify Online</button>
+                        <button id="new-wipe-btn" class="btn primary">New Wipe</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Settings Screen -->
+            <div id="settings-screen" class="screen">
+                <div class="settings-content">
+                    <h2>⚙️ Settings</h2>
+                    
+                    <div class="settings-section">
+                        <h3>Tools Management</h3>
+                        <div class="tool-status">
+                            <span>Required tools status:</span>
+                            <div id="tools-status"></div>
+                        </div>
+                        <div class="tool-actions">
+                            <button id="install-tools-btn" class="btn primary">Install Tools</button>
+                            <button id="uninstall-tools-btn" class="btn secondary">Uninstall Tools</button>
+                        </div>
+                    </div>
+                    
+                    <div class="settings-section">
+                        <h3>Developer Options</h3>
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="dev-mode-checkbox">
+                            Enable Dev Mode (Skip Authentication)
+                        </label>
+                    </div>
+                    
+                    <div class="settings-actions">
+                        <button id="back-to-main-btn" class="btn secondary">← Back to Main</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <div class="footer-content">
+                <p>SecureWipe v0.1 - Secure Data Erasure with Certification</p>
+                <div class="footer-actions">
+                    <button id="settings-btn" class="btn-link">Settings</button>
+                    <button id="about-btn" class="btn-link">About</button>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
